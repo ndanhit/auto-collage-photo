@@ -6,11 +6,20 @@ import Step1Settings from './Step1Settings';
 import Step2Upload from './Step2Upload';
 import Step3Collage from './Step3Collage';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState, useEffect } from 'react';
 
 export default function StepWizard() {
     const { step, setStep, images } = useCollageStore();
     const step3Ref = useRef<{ download: () => void }>(null);
+    const [isMobile, setIsMobile] = useState(false);
+
+    // Detect mobile device
+    useEffect(() => {
+        const checkMobile = () => {
+            setIsMobile(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
+        };
+        checkMobile();
+    }, []);
 
     const nextStep = () => {
         if (step === 1) setStep(2);
@@ -91,7 +100,7 @@ export default function StepWizard() {
                         className="flex items-center px-4 sm:px-6 py-2 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors shadow-sm hover:shadow-md text-sm sm:text-base"
                     >
                         <Download size={18} className="mr-2" />
-                        Download
+                        {isMobile ? 'Save Photo' : 'Download'}
                     </button>
                 )}
             </div>
