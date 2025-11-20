@@ -1,3 +1,5 @@
+'use client';
+
 import StepWizard from '@/components/steps/StepWizard';
 import Footer from '@/components/Footer';
 

@@ -28,6 +28,12 @@ export default function Step1Settings() {
     const [customW, setCustomW] = useState('4');
     const [customH, setCustomH] = useState('5');
     const [activeTab, setActiveTab] = useState<'custom' | 'templates'>('custom');
+    const [isHydrated, setIsHydrated] = useState(false);
+
+    // Wait for hydration to avoid SSR mismatch
+    useEffect(() => {
+        setIsHydrated(true);
+    }, []);
 
     // Check if current ratio is custom
     useEffect(() => {
@@ -42,7 +48,14 @@ export default function Step1Settings() {
         }
     }, []);
 
-    // Switch to custom tab when ratio is manually changed
+    // Auto-switch to template tab if there's a selected template on load
+    useEffect(() => {
+        if (selectedTemplate && isHydrated) {
+            setActiveTab('templates');
+        }
+    }, [selectedTemplate, isHydrated]);
+
+    // Switch to custom tab when ratio is manually changed (and no template)
     useEffect(() => {
         if (!selectedTemplate) {
             setActiveTab('custom');
@@ -59,8 +72,17 @@ export default function Step1Settings() {
 
     return (
         <div className="space-y-6">
-            {/* Tab Navigation */}
-            <div className="flex gap-2 border-b border-gray-200">
+            {!isHydrated && (
+                <div className="flex items-center justify-center py-4">
+                    <div className="w-6 h-6 border-2 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+                    <span className="ml-2 text-sm text-gray-500">Loading preferences...</span>
+                </div>
+            )}
+            
+            {isHydrated && (
+                <>
+                    {/* Tab Navigation */}
+                    <div className="flex gap-2 border-b border-gray-200">
                 <button
                     onClick={() => setActiveTab('custom')}
                     className={clsx(
@@ -200,14 +222,29 @@ export default function Step1Settings() {
                             ))}
                         </div>
                     </section>
+
+                    {/* Settings Info */}
+                    <section>
+                        <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
+                            <p className="text-sm text-blue-700 flex items-center justify-center gap-2">
+                                <Check size={16} className="text-blue-600" />
+                                Your preferences are automatically saved
+                            </p>
+                            <p className="text-xs text-blue-600 mt-1">
+                                No need to worry about losing your settings!
+                            </p>
+                        </div>
+                    </section>
                 </div>
-            ) : (
-                <div>
-                    <TemplateGallery
-                        selectedTemplate={selectedTemplate}
-                        onSelectTemplate={(template) => setTemplate(template)}
-                    />
-                </div>
+                ) : (
+                    <div>
+                        <TemplateGallery
+                            selectedTemplate={selectedTemplate}
+                            onSelectTemplate={(template) => setTemplate(template)}
+                        />
+                    </div>
+                )}
+                </>
             )}
         </div>
     );

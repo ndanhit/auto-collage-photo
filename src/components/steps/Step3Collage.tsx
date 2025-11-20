@@ -33,13 +33,12 @@ export interface Step3CollageRef {
 }
 
 const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
-    const { settings, images, layoutSeed, refreshLayout, removeImage, setBackgroundColor, selectedTemplate, originalFiles } = useCollageStore();
+    const { settings, images, layoutSeed, refreshLayout, removeImage, setBackgroundColor, selectedTemplate, originalFiles, setEnablePadding } = useCollageStore();
     const [showColorPicker, setShowColorPicker] = useState(false);
     const collageRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
     const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
-    const [enablePadding, setEnablePadding] = useState(true);
     const [imagesLoadedCount, setImagesLoadedCount] = useState(0);
     const [isLayoutReady, setIsLayoutReady] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
@@ -194,8 +193,8 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
             const scaleFactor = 2;
             
             // Set canvas size with border padding
-            canvas.width = (containerSize.width + (enablePadding ? 2 : 0)) * scaleFactor;
-            canvas.height = (containerSize.height + (enablePadding ? 2 : 0)) * scaleFactor;
+            canvas.width = (containerSize.width + (settings.enablePadding ? 2 : 0)) * scaleFactor;
+            canvas.height = (containerSize.height + (settings.enablePadding ? 2 : 0)) * scaleFactor;
 
             // Enable highest quality image rendering
             ctx.imageSmoothingEnabled = true;
@@ -222,11 +221,11 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                     img.onload = () => {
                         try {
                             // Calculate target dimensions with padding
-                            const paddingOffset = enablePadding ? 2 : 0;
+                            const paddingOffset = settings.enablePadding ? 2 : 0;
                             const targetWidth = (rect.width - paddingOffset) * scaleFactor;
                             const targetHeight = (rect.height - paddingOffset) * scaleFactor;
-                            const targetX = (rect.x + (enablePadding ? 1 : 0) + (enablePadding ? 1 : 0)) * scaleFactor;
-                            const targetY = (rect.y + (enablePadding ? 1 : 0) + (enablePadding ? 1 : 0)) * scaleFactor;
+                            const targetX = (rect.x + (settings.enablePadding ? 1 : 0) + (settings.enablePadding ? 1 : 0)) * scaleFactor;
+                            const targetY = (rect.y + (settings.enablePadding ? 1 : 0) + (settings.enablePadding ? 1 : 0)) * scaleFactor;
 
                             // High-quality image scaling approach
                             const imgRatio = img.width / img.height;
@@ -449,10 +448,10 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
             <div
                 className="relative shadow-2xl transition-all duration-300"
                 style={{
-                    width: containerSize.width + (enablePadding ? 2 : 0),
-                    height: containerSize.height + (enablePadding ? 2 : 0),
+                    width: containerSize.width + (settings.enablePadding ? 2 : 0),
+                    height: containerSize.height + (settings.enablePadding ? 2 : 0),
                     backgroundColor: settings.backgroundColor,
-                    padding: enablePadding ? '1px' : '0'
+                    padding: settings.enablePadding ? '1px' : '0'
                 }}
             >
                 {/* Loading Overlay */}
@@ -497,7 +496,7 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                                 top: rect.y,
                                 width: rect.width,
                                 height: rect.height,
-                                padding: enablePadding ? '1px' : '0',
+                                padding: settings.enablePadding ? '1px' : '0',
                             }}
                         >
                             <div
@@ -541,17 +540,17 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                 <div className="flex items-center gap-3">
                     <span className="text-sm font-medium text-gray-700">Spacing</span>
                     <button
-                        onClick={() => setEnablePadding(!enablePadding)}
+                        onClick={() => setEnablePadding(!settings.enablePadding)}
                         className={clsx(
                             "relative w-11 h-6 rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2",
-                            enablePadding ? "bg-blue-600" : "bg-gray-300"
+                            settings.enablePadding ? "bg-blue-600" : "bg-gray-300"
                         )}
                         aria-label="Toggle spacing"
                     >
                         <span
                             className={clsx(
                                 "inline-block w-4 h-4 transform bg-white -ml-5 mt-1 rounded-full shadow transition-transform duration-200 ease-in-out",
-                                enablePadding ? "translate-x-5" : ""
+                                settings.enablePadding ? "translate-x-5" : ""
                             )}
                         />
                     </button>
