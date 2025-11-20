@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import GooglePhotosButton from '../GooglePhotosButton';
 
 export default function Step2Upload() {
-    const { images, addImage, removeImage, clearImages } = useCollageStore();
+    const { images, addImage, removeImage, clearImages, selectedTemplate } = useCollageStore();
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,6 +34,19 @@ export default function Step2Upload() {
             <div className="text-center">
                 <h3 className="text-lg font-semibold text-gray-800 mb-2">Select Photos</h3>
                 <p className="text-gray-500 text-sm">Choose photos from your device to create your collage.</p>
+
+                {/* Template Tip */}
+                {selectedTemplate && (
+                    <div className="mt-3 inline-block px-4 py-2 bg-blue-50 border border-blue-200 rounded-lg">
+                        <p className="text-sm text-blue-700">
+                            <span className="font-medium">{selectedTemplate.name}</span> works best with{' '}
+                            {selectedTemplate.minImages === selectedTemplate.maxImages
+                                ? `${selectedTemplate.minImages} photos`
+                                : `${selectedTemplate.minImages}-${selectedTemplate.maxImages} photos`}
+                        </p>
+                    </div>
+                )}
+
                 {images.length > 0 && (
                     <button
                         onClick={clearImages}

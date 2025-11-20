@@ -3,7 +3,7 @@
 import { useCollageStore } from '@/store/useCollageStore';
 import { getContainerDimensions, generateLayout } from '@/lib/collageUtils';
 import { RefreshCw, Download, Loader2, X, Check, Palette } from 'lucide-react';
-import { useRef, useState, useEffect, useMemo } from 'react';
+import { useRef, useState, useEffect, useMemo, forwardRef, useImperativeHandle } from 'react';
 import html2canvas from 'html2canvas';
 import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
@@ -12,8 +12,12 @@ const colors = [
     '#ffffff', '#f3f4f6', '#fee2e2', '#fce7f3', '#e0e7ff', '#dbeafe', '#d1fae5', '#fef3c7', '#000000'
 ];
 
-export default function Step3Collage() {
-    const { settings, images, layoutSeed, refreshLayout, removeImage, setBackgroundColor } = useCollageStore();
+export interface Step3CollageRef {
+    download: () => void;
+}
+
+const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
+    const { settings, images, layoutSeed, refreshLayout, removeImage, setBackgroundColor, selectedTemplate } = useCollageStore();
     const [showColorPicker, setShowColorPicker] = useState(false);
     const collageRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
@@ -36,11 +40,16 @@ export default function Step3Collage() {
         return () => window.removeEventListener('resize', updateSize);
     }, [settings.ratio]);
 
-    // Generate layout based on current images, container size, and seed
+    // Generate layout based on current images, container size, seed, and template
     const layout = useMemo(() => {
         if (containerSize.width === 0) return [];
-        return generateLayout(images.length, containerSize.width, containerSize.height, layoutSeed);
-    }, [images.length, containerSize.width, containerSize.height, layoutSeed]);
+        return generateLayout(images.length, containerSize.width, containerSize.height, layoutSeed, selectedTemplate);
+    }, [images.length, containerSize.width, containerSize.height, layoutSeed, selectedTemplate]);
+
+    // Expose download function to parent
+    useImperativeHandle(ref, () => ({
+        download: handleDownload
+    }));
 
     const handleDownload = async () => {
         if (!collageRef.current) return;
@@ -288,4 +297,8 @@ export default function Step3Collage() {
             </p>
         </div>
     );
-}
+});
+
+Step3Collage.displayName = 'Step3Collage';
+
+export default Step3Collage;

@@ -5,10 +5,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Step1Settings from './Step1Settings';
 import Step2Upload from './Step2Upload';
 import Step3Collage from './Step3Collage';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { useRef } from 'react';
 
 export default function StepWizard() {
     const { step, setStep, images } = useCollageStore();
+    const step3Ref = useRef<{ download: () => void }>(null);
 
     const nextStep = () => {
         if (step === 1) setStep(2);
@@ -17,6 +19,10 @@ export default function StepWizard() {
 
     const prevStep = () => {
         if (step > 1) setStep(step - 1);
+    };
+
+    const handleDownload = () => {
+        step3Ref.current?.download();
     };
 
     return (
@@ -49,12 +55,12 @@ export default function StepWizard() {
                         initial={{ opacity: 0, x: 20 }}
                         animate={{ opacity: 1, x: 0 }}
                         exit={{ opacity: 0, x: -20 }}
-                        transition={{ duration: 0.2 }}
+                        transition={{ duration: 0.3 }}
                         className="h-full"
                     >
                         {step === 1 && <Step1Settings />}
                         {step === 2 && <Step2Upload />}
-                        {step === 3 && <Step3Collage />}
+                        {step === 3 && <Step3Collage ref={step3Ref} />}
                     </motion.div>
                 </AnimatePresence>
             </div>
@@ -70,7 +76,7 @@ export default function StepWizard() {
                     Back
                 </button>
 
-                {step < 3 && (
+                {step < 3 ? (
                     <button
                         onClick={nextStep}
                         disabled={step === 2 && images.length === 0}
@@ -78,6 +84,14 @@ export default function StepWizard() {
                     >
                         Next
                         <ChevronRight size={20} className="ml-1" />
+                    </button>
+                ) : (
+                    <button
+                        onClick={handleDownload}
+                        className="flex items-center px-4 sm:px-6 py-2 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors shadow-sm hover:shadow-md text-sm sm:text-base"
+                    >
+                        <Download size={18} className="mr-2" />
+                        Download
                     </button>
                 )}
             </div>
