@@ -184,179 +184,109 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
         setIsDownloading(true);
 
         try {
-            // Create canvas manually to avoid oklab color parsing issues
+            const TARGET_EXPORT_WIDTH = 3000;
+
+            const scaleFactor = (() => {
+                const raw = TARGET_EXPORT_WIDTH / containerSize.width;
+                return Math.min(4, Math.max(2, raw)); // clamp 2x → 4x
+            })();
+
             const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            if (!ctx) throw new Error('Failed to get canvas context');
+            const ctx = canvas.getContext('2d')!;
+            canvas.width = containerSize.width * scaleFactor;
+            canvas.height = containerSize.height * scaleFactor;
 
-            // Use 2x resolution for good quality without huge file sizes
-            const scaleFactor = 2;
-            
-            // Set canvas size with border padding
-            canvas.width = (containerSize.width + (settings.enablePadding ? 2 : 0)) * scaleFactor;
-            canvas.height = (containerSize.height + (settings.enablePadding ? 2 : 0)) * scaleFactor;
-
-            // Enable highest quality image rendering
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
-            
-            // Set quality rendering hints for better results
-            ctx.globalCompositeOperation = 'source-over';
-            ctx.filter = 'none'; // Disable any browser filters that might degrade quality
 
-            // Fill background
+            /** 1) Fill background */
             ctx.fillStyle = settings.backgroundColor;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // Draw each image
-            const imagePromises = layout.map(async (rect, i) => {
-                return new Promise<void>((resolve, reject) => {
+            /** 2) Load original images (full resolution) */
+            const loadImage = (src: string, file?: File): Promise<HTMLImageElement> => {
+                return new Promise((resolve, reject) => {
                     const img = new Image();
-                    img.crossOrigin = 'anonymous';
-                    
-                    // Optimize image loading for quality
-                    img.decoding = 'sync'; // Ensure complete loading before processing
-                    img.loading = 'eager'; // Load immediately for processing
+                    img.crossOrigin = "anonymous";
 
-                    img.onload = () => {
-                        try {
-                            // Calculate target dimensions with padding
-                            const paddingOffset = settings.enablePadding ? 2 : 0;
-                            const targetWidth = (rect.width - paddingOffset) * scaleFactor;
-                            const targetHeight = (rect.height - paddingOffset) * scaleFactor;
-                            const targetX = (rect.x + (settings.enablePadding ? 1 : 0) + (settings.enablePadding ? 1 : 0)) * scaleFactor;
-                            const targetY = (rect.y + (settings.enablePadding ? 1 : 0) + (settings.enablePadding ? 1 : 0)) * scaleFactor;
-
-                            // High-quality image scaling approach
-                            const imgRatio = img.width / img.height;
-                            const targetRatio = targetWidth / targetHeight;
-
-                            let sourceX = 0, sourceY = 0, sourceWidth = img.width, sourceHeight = img.height;
-                            
-                            // Smart cropping - minimize crop amount for better quality
-                            if (Math.abs(imgRatio - targetRatio) < 0.1) {
-                                // Ratios are similar - minimal cropping needed
-                                // Use full image with slight letterboxing if needed
-                                if (imgRatio > targetRatio) {
-                                    sourceWidth = img.height * targetRatio;
-                                    sourceX = (img.width - sourceWidth) / 2;
-                                } else {
-                                    sourceHeight = img.width / targetRatio;
-                                    sourceY = (img.height - sourceHeight) / 2;
-                                }
-                            } else {
-                                // Significant ratio difference - use smart cropping
-                                if (imgRatio > targetRatio) {
-                                    // Image is wider - crop from sides, preserve center
-                                    sourceWidth = img.height * targetRatio;
-                                    sourceX = (img.width - sourceWidth) / 2;
-                                } else {
-                                    // Image is taller - crop from top/bottom, preserve center/upper portion
-                                    sourceHeight = img.width / targetRatio;
-                                    sourceY = (img.height - sourceHeight) * 0.3; // Crop more from bottom
-                                }
-                            }
-
-                            // Apply high-quality rendering for this specific image
-                            ctx.save();
-                            ctx.imageSmoothingEnabled = true;
-                            ctx.imageSmoothingQuality = 'high';
-                            
-                            // Multi-step scaling for very large scale differences
-                            const scaleDiff = Math.max(targetWidth / sourceWidth, targetHeight / sourceHeight);
-                            
-                            if (scaleDiff > 3) {
-                                // Large scaling - use intermediate canvas for better quality
-                                const tempCanvas = document.createElement('canvas');
-                                const tempCtx = tempCanvas.getContext('2d');
-                                if (tempCtx) {
-                                    // First pass: scale to 2x target size
-                                    const intermediateWidth = targetWidth * 1.5;
-                                    const intermediateHeight = targetHeight * 1.5;
-                                    tempCanvas.width = intermediateWidth;
-                                    tempCanvas.height = intermediateHeight;
-                                    
-                                    tempCtx.imageSmoothingEnabled = true;
-                                    tempCtx.imageSmoothingQuality = 'high';
-                                    
-                                    // Draw to intermediate canvas
-                                    tempCtx.drawImage(
-                                        img,
-                                        sourceX, sourceY, sourceWidth, sourceHeight,
-                                        0, 0, intermediateWidth, intermediateHeight
-                                    );
-                                    
-                                    // Second pass: scale down to final size
-                                    ctx.drawImage(
-                                        tempCanvas,
-                                        0, 0, intermediateWidth, intermediateHeight,
-                                        targetX, targetY, targetWidth, targetHeight
-                                    );
-                                } else {
-                                    // Fallback to direct scaling
-                                    ctx.drawImage(
-                                        img,
-                                        sourceX, sourceY, sourceWidth, sourceHeight,
-                                        targetX, targetY, targetWidth, targetHeight
-                                    );
-                                }
-                            } else {
-                                // Normal scaling - direct draw with high quality
-                                ctx.drawImage(
-                                    img,
-                                    sourceX, sourceY, sourceWidth, sourceHeight,
-                                    targetX, targetY, targetWidth, targetHeight
-                                );
-                            }
-                            
-                            ctx.restore();
-                            resolve();
-                        } catch (err) {
-                            reject(err);
+                    // Google Photos → lấy ảnh full size
+                    if (!file && src.includes("googleusercontent")) {
+                        if (!src.includes("=d")) {
+                            src = src.replace(/=.+$/, "") + "=d";
                         }
-                    };
-
-                    img.onerror = () => reject(new Error(`Failed to load image ${i}`));
-                    
-                    if (originalFiles && originalFiles[i]) {
-                        img.src = URL.createObjectURL(originalFiles[i]);
-                    } else {
-                        img.src = images[i];
                     }
+
+                    img.onload = () => resolve(img);
+                    img.onerror = reject;
+                    img.src = file ? URL.createObjectURL(file) : src;
                 });
-            });
+            };
 
-            // Wait for all images to be drawn
-            await Promise.all(imagePromises);
+            /** 3) Draw all images */
+            for (let i = 0; i < layout.length; i++) {
+                const rect = layout[i];
+                const file = originalFiles?.[i];
+                const src = images[i];
 
-            // Convert to blob with maximum quality settings
-            const useHighQualityJPEG = true;
-            
-            // Use optimal quality setting - 0.98 provides near-lossless quality with much smaller file size than 1.0
-            const jpegQuality = 0.98;
-            
-            canvas.toBlob((blob) => {
-                if (!blob) {
-                    throw new Error('Failed to create image blob');
-                }
+                const img = await loadImage(src, file);
 
-                if (isMobile) {
-                    saveToDevice(blob);
+                const targetX = rect.x * scaleFactor;
+                const targetY = rect.y * scaleFactor;
+                const targetW = rect.width * scaleFactor;
+                const targetH = rect.height * scaleFactor;
+
+                /**
+                 * Smart-fit without aggressive cropping:
+                 * - giữ tối đa vùng ảnh gốc
+                 * - crop chỉ khi cần
+                 */
+                const imageRatio = img.width / img.height;
+                const targetRatio = targetW / targetH;
+
+                let sx = 0, sy = 0, sW = img.width, sH = img.height;
+
+                if (imageRatio > targetRatio) {
+                    // ảnh rộng → crop 2 bên
+                    sW = img.height * targetRatio;
+                    sx = (img.width - sW) / 2;
                 } else {
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement('a');
-                    const extension = useHighQualityJPEG ? 'jpg' : 'png';
-                    link.download = `collage-${Date.now()}.${extension}`;
-                    link.href = url;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    setTimeout(() => URL.revokeObjectURL(url), 100);
+                    // ảnh cao → crop trên/dưới
+                    sH = img.width / targetRatio;
+                    sy = (img.height - sH) / 2;
                 }
-            }, useHighQualityJPEG ? 'image/jpeg' : 'image/png', useHighQualityJPEG ? jpegQuality : undefined);
-        } catch (error) {
-            console.error('Download failed:', error);
-            alert('Failed to download collage. Please try again.');
+
+                ctx.drawImage(
+                    img,
+                    sx, sy, sW, sH,
+                    targetX, targetY, targetW, targetH
+                );
+            }
+
+            /** 4) Export JPEG chất lượng cao */
+            canvas.toBlob(
+                async (blob) => {
+                    if (!blob) return;
+
+                    if (isMobile) {
+                        await saveToDevice(blob);
+                    } else {
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement("a");
+                        link.href = url;
+                        link.download = `collage-${Date.now()}.jpg`;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        setTimeout(() => URL.revokeObjectURL(url), 300);
+                    }
+                },
+                "image/jpeg",
+                0.95
+            );
+
+        } catch (err) {
+            console.error("Export failed:", err);
+            alert("Export failed. Please try again.");
         } finally {
             setIsDownloading(false);
         }
