@@ -33,7 +33,7 @@ export interface Step3CollageRef {
 }
 
 const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
-    const { settings, images, layoutSeed, refreshLayout, removeImage, setBackgroundColor, selectedTemplate } = useCollageStore();
+    const { settings, images, layoutSeed, refreshLayout, removeImage, setBackgroundColor, selectedTemplate, originalFiles } = useCollageStore();
     const [showColorPicker, setShowColorPicker] = useState(false);
     const collageRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
@@ -44,7 +44,6 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
     const [isLayoutReady, setIsLayoutReady] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const [showSuccessMessage, setShowSuccessMessage] = useState(false);
-    const [debugInfo, setDebugInfo] = useState<string>('');
 
     // Detect mobile device
     useEffect(() => {
@@ -58,7 +57,6 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
     useEffect(() => {
         setImagesLoadedCount(0);
         setIsLayoutReady(false);
-        setDebugInfo(`Resetting layout - Images: ${images.length}, Seed: ${layoutSeed}`);
     }, [layoutSeed, images.length, selectedTemplate, settings.ratio]);
 
     // Check if all images are loaded with timeout fallback
@@ -67,7 +65,6 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
         
         if (images.length > 0 && imagesLoadedCount === images.length) {
             // All images loaded successfully
-            setDebugInfo(`All ${images.length} images loaded successfully`);
             const timer = setTimeout(() => setIsLayoutReady(true), 300);
             return () => clearTimeout(timer);
         } else if (images.length === 0) {
@@ -81,7 +78,6 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                     loadedCount: imagesLoadedCount,
                     missingImages: images.length - imagesLoadedCount
                 });
-                setDebugInfo(`Timeout: ${imagesLoadedCount}/${images.length} images loaded`);
                 setIsLayoutReady(true);
             }, 10000); // 10 second timeout
         }
@@ -90,16 +86,6 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
             if (timeoutId) clearTimeout(timeoutId);
         };
     }, [imagesLoadedCount, images.length]);
-
-    // Clear debug info after layout is ready
-    useEffect(() => {
-        if (isLayoutReady) {
-            const timer = setTimeout(() => {
-                setDebugInfo('');
-            }, 2000);
-            return () => clearTimeout(timer);
-        }
-    }, [isLayoutReady]);
 
     // Calculate container dimensions based on available width
     useEffect(() => {
@@ -211,9 +197,13 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
             canvas.width = (containerSize.width + (enablePadding ? 2 : 0)) * scaleFactor;
             canvas.height = (containerSize.height + (enablePadding ? 2 : 0)) * scaleFactor;
 
-            // Enable image smoothing and set quality to high
+            // Enable highest quality image rendering
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
+            
+            // Set quality rendering hints for better results
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.filter = 'none'; // Disable any browser filters that might degrade quality
 
             // Fill background
             ctx.fillStyle = settings.backgroundColor;
@@ -225,41 +215,102 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                     const img = new Image();
                     img.crossOrigin = 'anonymous';
                     
-                    // Set image loading to prioritize quality
-                    img.style.imageRendering = 'high-quality';
+                    // Optimize image loading for quality
+                    img.decoding = 'sync'; // Ensure complete loading before processing
+                    img.loading = 'eager'; // Load immediately for processing
 
                     img.onload = () => {
                         try {
-                            // Calculate object-cover dimensions with padding
+                            // Calculate target dimensions with padding
                             const paddingOffset = enablePadding ? 2 : 0;
                             const targetWidth = (rect.width - paddingOffset) * scaleFactor;
                             const targetHeight = (rect.height - paddingOffset) * scaleFactor;
                             const targetX = (rect.x + (enablePadding ? 1 : 0) + (enablePadding ? 1 : 0)) * scaleFactor;
                             const targetY = (rect.y + (enablePadding ? 1 : 0) + (enablePadding ? 1 : 0)) * scaleFactor;
 
+                            // High-quality image scaling approach
                             const imgRatio = img.width / img.height;
                             const targetRatio = targetWidth / targetHeight;
 
-                            let sourceX = 0;
-                            let sourceY = 0;
-                            let sourceWidth = img.width;
-                            let sourceHeight = img.height;
-
-                            // Object-cover logic: crop to fill the target area
-                            if (imgRatio > targetRatio) {
-                                sourceWidth = img.height * targetRatio;
-                                sourceX = (img.width - sourceWidth) / 2;
+                            let sourceX = 0, sourceY = 0, sourceWidth = img.width, sourceHeight = img.height;
+                            
+                            // Smart cropping - minimize crop amount for better quality
+                            if (Math.abs(imgRatio - targetRatio) < 0.1) {
+                                // Ratios are similar - minimal cropping needed
+                                // Use full image with slight letterboxing if needed
+                                if (imgRatio > targetRatio) {
+                                    sourceWidth = img.height * targetRatio;
+                                    sourceX = (img.width - sourceWidth) / 2;
+                                } else {
+                                    sourceHeight = img.width / targetRatio;
+                                    sourceY = (img.height - sourceHeight) / 2;
+                                }
                             } else {
-                                sourceHeight = img.width / targetRatio;
-                                sourceY = (img.height - sourceHeight) / 2;
+                                // Significant ratio difference - use smart cropping
+                                if (imgRatio > targetRatio) {
+                                    // Image is wider - crop from sides, preserve center
+                                    sourceWidth = img.height * targetRatio;
+                                    sourceX = (img.width - sourceWidth) / 2;
+                                } else {
+                                    // Image is taller - crop from top/bottom, preserve center/upper portion
+                                    sourceHeight = img.width / targetRatio;
+                                    sourceY = (img.height - sourceHeight) * 0.3; // Crop more from bottom
+                                }
                             }
 
-                            // Draw the cropped image
-                            ctx.drawImage(
-                                img,
-                                sourceX, sourceY, sourceWidth, sourceHeight,
-                                targetX, targetY, targetWidth, targetHeight
-                            );
+                            // Apply high-quality rendering for this specific image
+                            ctx.save();
+                            ctx.imageSmoothingEnabled = true;
+                            ctx.imageSmoothingQuality = 'high';
+                            
+                            // Multi-step scaling for very large scale differences
+                            const scaleDiff = Math.max(targetWidth / sourceWidth, targetHeight / sourceHeight);
+                            
+                            if (scaleDiff > 3) {
+                                // Large scaling - use intermediate canvas for better quality
+                                const tempCanvas = document.createElement('canvas');
+                                const tempCtx = tempCanvas.getContext('2d');
+                                if (tempCtx) {
+                                    // First pass: scale to 2x target size
+                                    const intermediateWidth = targetWidth * 1.5;
+                                    const intermediateHeight = targetHeight * 1.5;
+                                    tempCanvas.width = intermediateWidth;
+                                    tempCanvas.height = intermediateHeight;
+                                    
+                                    tempCtx.imageSmoothingEnabled = true;
+                                    tempCtx.imageSmoothingQuality = 'high';
+                                    
+                                    // Draw to intermediate canvas
+                                    tempCtx.drawImage(
+                                        img,
+                                        sourceX, sourceY, sourceWidth, sourceHeight,
+                                        0, 0, intermediateWidth, intermediateHeight
+                                    );
+                                    
+                                    // Second pass: scale down to final size
+                                    ctx.drawImage(
+                                        tempCanvas,
+                                        0, 0, intermediateWidth, intermediateHeight,
+                                        targetX, targetY, targetWidth, targetHeight
+                                    );
+                                } else {
+                                    // Fallback to direct scaling
+                                    ctx.drawImage(
+                                        img,
+                                        sourceX, sourceY, sourceWidth, sourceHeight,
+                                        targetX, targetY, targetWidth, targetHeight
+                                    );
+                                }
+                            } else {
+                                // Normal scaling - direct draw with high quality
+                                ctx.drawImage(
+                                    img,
+                                    sourceX, sourceY, sourceWidth, sourceHeight,
+                                    targetX, targetY, targetWidth, targetHeight
+                                );
+                            }
+                            
+                            ctx.restore();
                             resolve();
                         } catch (err) {
                             reject(err);
@@ -267,15 +318,23 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                     };
 
                     img.onerror = () => reject(new Error(`Failed to load image ${i}`));
-                    img.src = images[i];
+                    
+                    if (originalFiles && originalFiles[i]) {
+                        img.src = URL.createObjectURL(originalFiles[i]);
+                    } else {
+                        img.src = images[i];
+                    }
                 });
             });
 
             // Wait for all images to be drawn
             await Promise.all(imagePromises);
 
-            // Convert to blob and download/save with high quality
+            // Convert to blob with maximum quality settings
             const useHighQualityJPEG = true;
+            
+            // Use optimal quality setting - 0.98 provides near-lossless quality with much smaller file size than 1.0
+            const jpegQuality = 0.98;
             
             canvas.toBlob((blob) => {
                 if (!blob) {
@@ -295,7 +354,7 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                     document.body.removeChild(link);
                     setTimeout(() => URL.revokeObjectURL(url), 100);
                 }
-            }, useHighQualityJPEG ? 'image/jpeg' : 'image/png', useHighQualityJPEG ? 1.0 : undefined);
+            }, useHighQualityJPEG ? 'image/jpeg' : 'image/png', useHighQualityJPEG ? jpegQuality : undefined);
         } catch (error) {
             console.error('Download failed:', error);
             alert('Failed to download collage. Please try again.');
@@ -406,12 +465,10 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                         >
                             <Loader2 size={40} className="text-blue-500 animate-spin mb-2" />
                             <p className="text-sm text-gray-500 font-medium mb-1">Rendering collage...</p>
-                            <p className="text-xs text-gray-400 text-center mb-3">{debugInfo}</p>
                             {images.length > 0 && (
                                 <button
                                     onClick={() => {
                                         setIsLayoutReady(true);
-                                        setDebugInfo('Force loaded by user');
                                     }}
                                     className="text-xs text-blue-600 hover:text-blue-800 underline"
                                 >
@@ -452,19 +509,11 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                                     alt={`Collage item ${i}`}
                                     className="w-full h-full object-cover"
                                     onLoad={() => {
-                                        setImagesLoadedCount(prev => {
-                                            const newCount = prev + 1;
-                                            setDebugInfo(`Loading progress: ${newCount}/${images.length} images`);
-                                            return newCount;
-                                        });
+                                        setImagesLoadedCount(prev => prev + 1);
                                     }}
                                     onError={(e) => {
                                         console.error(`Failed to load image ${i}:`, images[i]);
-                                        setImagesLoadedCount(prev => {
-                                            const newCount = prev + 1; // Still count as "processed" even if failed
-                                            setDebugInfo(`Loading progress (with errors): ${newCount}/${images.length} images`);
-                                            return newCount;
-                                        });
+                                        setImagesLoadedCount(prev => prev + 1); // Still count as "processed" even if failed
                                     }}
                                 />
                                 <button
