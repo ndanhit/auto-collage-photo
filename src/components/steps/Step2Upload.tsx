@@ -1,0 +1,93 @@
+'use client';
+
+import { useCollageStore } from '@/store/useCollageStore';
+import { Upload, X, Plus } from 'lucide-react';
+import { useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+export default function Step2Upload() {
+    const { images, addImage, removeImage } = useCollageStore();
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files) {
+            Array.from(e.target.files).forEach((file) => {
+                if (file.type.startsWith('image/')) {
+                    const url = URL.createObjectURL(file);
+                    addImage(url);
+                }
+            });
+        }
+        // Reset input so same files can be selected again if needed
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
+    };
+
+    const triggerFileInput = () => {
+        fileInputRef.current?.click();
+    };
+
+    return (
+        <div className="space-y-6">
+            <div className="text-center">
+                <h3 className="text-lg font-semibold text-gray-800 mb-2">Select Photos</h3>
+                <p className="text-gray-500 text-sm">Choose photos from your device to create your collage.</p>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <AnimatePresence>
+                    {images.map((img, index) => (
+                        <motion.div
+                            key={img + index}
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.8 }}
+                            layout
+                            className="relative aspect-square rounded-xl overflow-hidden group shadow-sm border border-gray-100"
+                        >
+                            <img src={img} alt={`Upload ${index}`} className="w-full h-full object-cover" />
+                            <button
+                                onClick={() => removeImage(index)}
+                                className="absolute top-2 right-2 bg-white/90 p-1.5 rounded-full text-red-500 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white shadow-sm"
+                            >
+                                <X size={16} />
+                            </button>
+                        </motion.div>
+                    ))}
+                </AnimatePresence>
+
+                <motion.button
+                    layout
+                    onClick={triggerFileInput}
+                    className="aspect-square rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-400 hover:border-blue-500 hover:text-blue-500 hover:bg-blue-50 transition-colors"
+                >
+                    <Plus size={32} className="mb-2" />
+                    <span className="text-sm font-medium">Add Photos</span>
+                </motion.button>
+            </div>
+
+            {images.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-12 text-gray-400 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50/50">
+                    <Upload size={48} className="mb-4 opacity-50" />
+                    <p>No photos selected yet</p>
+                    <button
+                        onClick={triggerFileInput}
+                        className="mt-4 text-blue-600 font-medium hover:underline"
+                    >
+                        Click to upload
+                    </button>
+                </div>
+            )}
+
+            <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                accept="image/*"
+                multiple
+                className="hidden"
+            />
+        </div>
+    );
+}
