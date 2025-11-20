@@ -18,6 +18,7 @@ export default function Step3Collage() {
     const collageRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+    const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
 
     // Calculate container dimensions based on available width
     useEffect(() => {
@@ -46,19 +47,108 @@ export default function Step3Collage() {
         setIsDownloading(true);
 
         try {
-            // Wait a bit for any images to fully load/render if needed
-            await new Promise(resolve => setTimeout(resolve, 100));
+            // Create canvas manually to avoid oklab color parsing issues
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('Failed to get canvas context');
 
-            const canvas = await html2canvas(collageRef.current, {
-                useCORS: true,
-                scale: 2, // Higher quality
-                backgroundColor: settings.backgroundColor
+            // Set canvas size
+            canvas.width = containerSize.width * 2; // 2x for quality
+            canvas.height = containerSize.height * 2;
+
+            // Fill background
+            ctx.fillStyle = settings.backgroundColor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw each image
+            const imagePromises = layout.map(async (rect, i) => {
+                return new Promise<void>((resolve, reject) => {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+
+                    img.onload = () => {
+                        try {
+                            // Add padding (p-1 = 4px in UI)
+                            const padding = 4 * 2; // 4px * 2 for 2x scale
+
+                            // Calculate object-cover dimensions with padding
+                            const targetWidth = (rect.width - 8) * 2; // 8px = 4px padding on each side
+                            const targetHeight = (rect.height - 8) * 2;
+                            const targetX = (rect.x + 4) * 2; // Add 4px offset
+                            const targetY = (rect.y + 4) * 2;
+
+                            const imgRatio = img.width / img.height;
+                            const targetRatio = targetWidth / targetHeight;
+
+                            let sourceX = 0;
+                            let sourceY = 0;
+                            let sourceWidth = img.width;
+                            let sourceHeight = img.height;
+
+                            // Object-cover logic: crop to fill the target area
+                            if (imgRatio > targetRatio) {
+                                // Image is wider - crop sides
+                                sourceWidth = img.height * targetRatio;
+                                sourceX = (img.width - sourceWidth) / 2;
+                            } else {
+                                // Image is taller - crop top/bottom
+                                sourceHeight = img.width / targetRatio;
+                                sourceY = (img.height - sourceHeight) / 2;
+                            }
+
+                            // Draw the cropped image
+                            ctx.drawImage(
+                                img,
+                                sourceX, sourceY, sourceWidth, sourceHeight,
+                                targetX, targetY, targetWidth, targetHeight
+                            );
+                            resolve();
+                        } catch (err) {
+                            reject(err);
+                        }
+                    };
+
+                    img.onerror = () => reject(new Error(`Failed to load image ${i}`));
+                    img.src = images[i];
+                });
             });
 
-            const link = document.createElement('a');
-            link.download = `collage-${Date.now()}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
+            // Wait for all images to be drawn
+            await Promise.all(imagePromises);
+
+            // Add copyright watermark (currently disabled)
+            // ctx.save();
+            // ctx.font = '14px Inter, system-ui, sans-serif';
+            // ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            // ctx.textAlign = 'right';
+            // ctx.textBaseline = 'bottom';
+            // 
+            // const watermarkText = '© RotRiDaddyMommy | Auto Collage Photo';
+            // const padding = 16;
+            // ctx.fillText(
+            //     watermarkText,
+            //     canvas.width - padding,
+            //     canvas.height - padding
+            // );
+            // ctx.restore();
+
+            // Convert to blob and download
+            canvas.toBlob((blob) => {
+                if (!blob) {
+                    throw new Error('Failed to create image blob');
+                }
+
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.download = `collage-${Date.now()}.png`;
+                link.href = url;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                // Clean up
+                setTimeout(() => URL.revokeObjectURL(url), 100);
+            }, 'image/png');
         } catch (error) {
             console.error('Download failed:', error);
             alert('Failed to download collage. Please try again.');
@@ -164,7 +254,10 @@ export default function Step3Collage() {
                                 height: rect.height,
                             }}
                         >
-                            <div className="w-full h-full overflow-hidden relative group">
+                            <div
+                                className="w-full h-full overflow-hidden relative group cursor-pointer"
+                                onClick={() => setSelectedImageIndex(selectedImageIndex === i ? null : i)}
+                            >
                                 <img
                                     src={images[i]}
                                     alt={`Collage item ${i}`}
@@ -174,8 +267,12 @@ export default function Step3Collage() {
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         removeImage(i);
+                                        setSelectedImageIndex(null);
                                     }}
-                                    className="absolute top-2 right-2 bg-black/50 hover:bg-red-500 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-200 backdrop-blur-sm"
+                                    className={clsx(
+                                        "absolute top-2 right-2 bg-black/50 hover:bg-red-500 text-white p-1.5 rounded-full transition-all duration-200 backdrop-blur-sm",
+                                        selectedImageIndex === i ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                                    )}
                                     title="Remove image"
                                 >
                                     <X size={16} />

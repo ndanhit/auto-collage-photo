@@ -1,13 +1,13 @@
 'use client';
 
 import { useCollageStore } from '@/store/useCollageStore';
-import { Upload, X, Plus } from 'lucide-react';
+import { Upload, X, Plus, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GooglePhotosButton from '../GooglePhotosButton';
 
 export default function Step2Upload() {
-    const { images, addImage, removeImage } = useCollageStore();
+    const { images, addImage, removeImage, clearImages } = useCollageStore();
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,6 +34,16 @@ export default function Step2Upload() {
             <div className="text-center">
                 <h3 className="text-lg font-semibold text-gray-800 mb-2">Select Photos</h3>
                 <p className="text-gray-500 text-sm">Choose photos from your device to create your collage.</p>
+                {images.length > 0 && (
+                    <button
+                        onClick={clearImages}
+                        className="mt-3 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                        title="Clear all photos"
+                    >
+                        <Trash2 size={16} />
+                        Clear All
+                    </button>
+                )}
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
