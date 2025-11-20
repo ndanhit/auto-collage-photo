@@ -16,7 +16,6 @@ export default function Step2Upload() {
     const [isMobile, setIsMobile] = useState(false);
     const [selectedImages, setSelectedImages] = useState<Set<number>>(new Set());
     const [isSelectionMode, setIsSelectionMode] = useState(false);
-    const [originalFiles, setOriginalFiles] = useState<File[]>([]);
 
     // Check if mobile device
     useMemo(() => {
@@ -30,7 +29,6 @@ export default function Step2Upload() {
     // Optimize image for better performance and memory usage
     const optimizeImage = useCallback((file: File): Promise<string> => {
         return new Promise((resolve, reject) => {
-            // For small files or already reasonable size, use original
             if (file.size < 5 * 1024 * 1024) { // Less than 5MB
                 resolve(URL.createObjectURL(file));
                 return;
@@ -48,11 +46,9 @@ export default function Step2Upload() {
 
             img.onload = () => {
                 try {
-                    // Only compress if image is very large (>4K resolution)
                     const maxSize = 2048; // Increased from 800px to preserve more detail
                     let { width, height } = img;
                     
-                    // Only resize if really necessary for very large images
                     if (width > maxSize && height > maxSize) {
                         if (width > height) {
                             height = (height * maxSize) / width;
@@ -65,40 +61,33 @@ export default function Step2Upload() {
                         canvas.width = width;
                         canvas.height = height;
 
-                        // Enable highest quality rendering
                         ctx.imageSmoothingEnabled = true;
                         ctx.imageSmoothingQuality = 'high';
                         ctx.globalCompositeOperation = 'source-over';
 
-                        // Draw with high quality
                         ctx.drawImage(img, 0, 0, width, height);
                         
-                        // Use high quality JPEG for large images, or preserve original format
                         const useOriginalFormat = file.type === 'image/png' || file.type === 'image/webp';
                         canvas.toBlob(
                             (blob) => {
                                 if (blob) {
                                     resolve(URL.createObjectURL(blob));
                                 } else {
-                                    // Fallback to original if compression fails
                                     resolve(URL.createObjectURL(file));
                                 }
                             },
                             useOriginalFormat ? file.type : 'image/jpeg',
-                            0.95 // Higher quality - near lossless
+                            0.95
                         );
                     } else {
-                        // Image size is reasonable, use original
                         resolve(URL.createObjectURL(file));
                     }
                 } catch (error) {
-                    // Fallback to original file if any error occurs
                     resolve(URL.createObjectURL(file));
                 }
             };
 
             img.onerror = () => {
-                // Fallback to original file if image fails to load
                 resolve(URL.createObjectURL(file));
             };
             img.src = URL.createObjectURL(file);
