@@ -4,6 +4,7 @@ import { useCollageStore } from '@/store/useCollageStore';
 import { Upload, X, Plus } from 'lucide-react';
 import { useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import GooglePhotosButton from '../GooglePhotosButton';
 
 export default function Step2Upload() {
     const { images, addImage, removeImage } = useCollageStore();
@@ -65,6 +66,8 @@ export default function Step2Upload() {
                     <Plus size={32} className="mb-2" />
                     <span className="text-sm font-medium">Add Photos</span>
                 </motion.button>
+
+                <GooglePhotosButton />
             </div>
 
             {images.length === 0 && (
@@ -77,6 +80,16 @@ export default function Step2Upload() {
                     >
                         Click to upload
                     </button>
+                    {(process.env.NEXT_PUBLIC_GOOGLE_API_KEY && process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && process.env.NEXT_PUBLIC_GOOGLE_APP_ID) && (
+                        <>
+                            <div className="mt-4 flex items-center gap-2">
+                                <span className="text-xs text-gray-400">OR</span>
+                            </div>
+                            <div className="mt-2 scale-90">
+                                <GooglePhotosButton />
+                            </div>
+                        </>
+                    )}
                 </div>
             )}
 

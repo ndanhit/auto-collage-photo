@@ -17,6 +17,18 @@ export const metadata: Metadata = {
   description: "Create stunning photo collages automatically and for free. Upload your photos, choose a layout, and let our smart tool arrange them instantly. No signup needed.",
   keywords: ["auto collage", "photo collage maker", "free collage tool", "automatic image layout", "online collage creator", "photo grid", "instagram layout"],
   authors: [{ name: "RotRiDaddy" }],
+  icons: {
+    icon: [
+      { url: '/icon.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+    other: [
+      { rel: 'icon', url: '/favicon.ico' },
+    ],
+  },
   openGraph: {
     title: "Auto Collage Photo - Free Automatic Photo Collage Maker",
     description: "Create stunning photo collages automatically and for free. Upload your photos, choose a layout, and let our smart tool arrange them instantly.",
