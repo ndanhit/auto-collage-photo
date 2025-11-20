@@ -23,7 +23,9 @@ export default function Step3Collage() {
     useEffect(() => {
         const updateSize = () => {
             // Max width for the collage container in the UI
-            const maxWidth = Math.min(window.innerWidth - 64, 800); // 64px for padding
+            // Use smaller padding on mobile
+            const padding = window.innerWidth < 640 ? 32 : 64;
+            const maxWidth = Math.min(window.innerWidth - padding, 800);
             const dims = getContainerDimensions(settings.ratio, maxWidth);
             setContainerSize({ width: dims.width, height: dims.height });
         };
@@ -72,10 +74,10 @@ export default function Step3Collage() {
     return (
         <div className="flex flex-col items-center space-y-6">
             {/* Toolbar */}
-            <div className="flex gap-4">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 w-full sm:w-auto">
                 <button
                     onClick={refreshLayout}
-                    className="flex items-center px-4 py-2 bg-white border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm"
+                    className="flex items-center justify-center px-4 py-2 bg-white border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm text-sm sm:text-base"
                 >
                     <RefreshCw size={18} className="mr-2" />
                     Shuffle Layout
@@ -83,7 +85,7 @@ export default function Step3Collage() {
                 <button
                     onClick={() => setShowColorPicker(!showColorPicker)}
                     className={clsx(
-                        "flex items-center px-4 py-2 bg-white border rounded-lg text-gray-700 hover:bg-gray-50 transition-all shadow-sm",
+                        "flex items-center justify-center px-4 py-2 bg-white border rounded-lg text-gray-700 hover:bg-gray-50 transition-all shadow-sm text-sm sm:text-base",
                         showColorPicker ? "border-blue-500 ring-2 ring-blue-100" : "border-gray-200 hover:border-gray-300"
                     )}
                 >
@@ -93,7 +95,7 @@ export default function Step3Collage() {
                 <button
                     onClick={handleDownload}
                     disabled={isDownloading}
-                    className="flex items-center px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-all shadow-sm disabled:opacity-70"
+                    className="flex items-center justify-center px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-all shadow-sm disabled:opacity-70 text-sm sm:text-base"
                 >
                     {isDownloading ? (
                         <Loader2 size={18} className="mr-2 animate-spin" />
@@ -184,7 +186,7 @@ export default function Step3Collage() {
                 </div>
             </div>
 
-            <p className="text-sm text-gray-400 mt-4">
+            <p className="text-xs sm:text-sm text-gray-400 mt-4 text-center px-4">
                 Tip: Click "Shuffle Layout" to try different arrangements.
             </p>
         </div>

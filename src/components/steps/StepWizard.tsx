@@ -22,14 +22,14 @@ export default function StepWizard() {
     return (
         <div className="w-full max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden min-h-[600px] flex flex-col">
             {/* Header / Progress */}
-            <div className="bg-gray-50 border-b border-gray-100 p-6">
+            <div className="bg-gray-50 border-b border-gray-100 p-4 sm:p-6">
                 <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-xl font-bold text-gray-800">
+                    <h2 className="text-lg sm:text-xl font-bold text-gray-800">
                         {step === 1 && 'Customize Settings'}
                         {step === 2 && 'Upload Photos'}
                         {step === 3 && 'Your Collage'}
                     </h2>
-                    <div className="text-sm font-medium text-gray-500">Step {step} of 3</div>
+                    <div className="text-xs sm:text-sm font-medium text-gray-500">Step {step} of 3</div>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-2">
                     <motion.div
@@ -60,11 +60,11 @@ export default function StepWizard() {
             </div>
 
             {/* Footer / Navigation */}
-            <div className="bg-gray-50 border-t border-gray-100 p-6 flex justify-between items-center">
+            <div className="bg-gray-50 border-t border-gray-100 p-4 sm:p-6 flex justify-between items-center">
                 <button
                     onClick={prevStep}
                     disabled={step === 1}
-                    className="flex items-center px-4 py-2 text-gray-600 font-medium hover:text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    className="flex items-center px-3 sm:px-4 py-2 text-gray-600 font-medium hover:text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm sm:text-base"
                 >
                     <ChevronLeft size={20} className="mr-1" />
                     Back
@@ -74,7 +74,7 @@ export default function StepWizard() {
                     <button
                         onClick={nextStep}
                         disabled={step === 2 && images.length === 0}
-                        className="flex items-center px-6 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm hover:shadow-md"
+                        className="flex items-center px-4 sm:px-6 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm hover:shadow-md text-sm sm:text-base"
                     >
                         Next
                         <ChevronRight size={20} className="ml-1" />

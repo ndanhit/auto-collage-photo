@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   title: "Auto Collage Photo - Free Automatic Photo Collage Maker",
   description: "Create stunning photo collages automatically and for free. Upload your photos, choose a layout, and let our smart tool arrange them instantly. No signup needed.",
   keywords: ["auto collage", "photo collage maker", "free collage tool", "automatic image layout", "online collage creator", "photo grid", "instagram layout"],
-  authors: [{ name: "RotRiDaddy" }],
+  authors: [{ name: "RotRiDaddyMommy" }],
   icons: {
     icon: [
       { url: '/icon.png', sizes: '512x512', type: 'image/png' },
