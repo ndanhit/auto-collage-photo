@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type AspectRatio = '4:5' | '9:16' | '1:1';
+export type AspectRatio = string;
 
 interface CollageState {
     step: number;

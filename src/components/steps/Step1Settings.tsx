@@ -1,14 +1,20 @@
 'use client';
 
 import { useCollageStore, AspectRatio } from '@/store/useCollageStore';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Check } from 'lucide-react';
 import clsx from 'clsx';
+import { useState, useEffect } from 'react';
 
 const ratios: { value: AspectRatio; label: string; width: number; height: number }[] = [
-    { value: '4:5', label: '4:5 (Portrait)', width: 40, height: 50 },
-    { value: '9:16', label: '9:16 (Story)', width: 36, height: 64 },
-    { value: '1:1', label: '1:1 (Square)', width: 50, height: 50 },
+    { value: '1:1', label: '1:1 (Square)', width: 40, height: 40 },
+    { value: '4:5', label: '4:5 (Portrait)', width: 32, height: 40 },
+    { value: '9:16', label: '9:16 (Story)', width: 22.5, height: 40 },
+    { value: '16:9', label: '16:9 (Landscape)', width: 40, height: 22.5 },
+    { value: '3:4', label: '3:4 (Portrait)', width: 30, height: 40 },
+    { value: '4:3', label: '4:3 (Landscape)', width: 40, height: 30 },
+    { value: '2:3', label: '2:3 (Classic)', width: 26.6, height: 40 },
+    { value: '3:2', label: '3:2 (Classic)', width: 40, height: 26.6 },
 ];
 
 const colors = [
@@ -17,6 +23,30 @@ const colors = [
 
 export default function Step1Settings() {
     const { settings, setAspectRatio, setBackgroundColor } = useCollageStore();
+    const [customMode, setCustomMode] = useState(false);
+    const [customW, setCustomW] = useState('4');
+    const [customH, setCustomH] = useState('5');
+
+    // Check if current ratio is custom
+    useEffect(() => {
+        const isPredefined = ratios.some(r => r.value === settings.ratio);
+        if (!isPredefined) {
+            setCustomMode(true);
+            const [w, h] = settings.ratio.split(':');
+            if (w && h) {
+                setCustomW(w);
+                setCustomH(h);
+            }
+        }
+    }, []);
+
+    const handleCustomChange = (w: string, h: string) => {
+        setCustomW(w);
+        setCustomH(h);
+        if (w && h) {
+            setAspectRatio(`${w}:${h}`);
+        }
+    };
 
     return (
         <div className="space-y-8">
@@ -26,10 +56,13 @@ export default function Step1Settings() {
                     {ratios.map((ratio) => (
                         <button
                             key={ratio.value}
-                            onClick={() => setAspectRatio(ratio.value)}
+                            onClick={() => {
+                                setCustomMode(false);
+                                setAspectRatio(ratio.value);
+                            }}
                             className={clsx(
                                 "relative flex flex-col items-center justify-center p-4 rounded-xl border-2 transition-all duration-200 hover:bg-gray-50",
-                                settings.ratio === ratio.value
+                                !customMode && settings.ratio === ratio.value
                                     ? "border-blue-500 bg-blue-50/50 ring-2 ring-blue-200"
                                     : "border-gray-200"
                             )}
@@ -40,14 +73,72 @@ export default function Step1Settings() {
                             />
                             <span className="text-sm font-medium text-gray-700">{ratio.label}</span>
 
-                            {settings.ratio === ratio.value && (
+                            {!customMode && settings.ratio === ratio.value && (
                                 <div className="absolute top-2 right-2 text-blue-500">
                                     <Check size={16} />
                                 </div>
                             )}
                         </button>
                     ))}
+
+                    {/* Custom Ratio Button */}
+                    <button
+                        onClick={() => setCustomMode(true)}
+                        className={clsx(
+                            "relative flex flex-col items-center justify-center p-4 rounded-xl border-2 transition-all duration-200 hover:bg-gray-50",
+                            customMode
+                                ? "border-blue-500 bg-blue-50/50 ring-2 ring-blue-200"
+                                : "border-gray-200"
+                        )}
+                    >
+                        <div className="w-10 h-10 border-2 border-dashed border-gray-400 mb-3 flex items-center justify-center text-gray-400">
+                            <span className="text-xs">?</span>
+                        </div>
+                        <span className="text-sm font-medium text-gray-700">Custom</span>
+
+                        {customMode && (
+                            <div className="absolute top-2 right-2 text-blue-500">
+                                <Check size={16} />
+                            </div>
+                        )}
+                    </button>
                 </div>
+
+                {/* Custom Ratio Inputs */}
+                <AnimatePresence>
+                    {customMode && (
+                        <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="mt-4 p-4 bg-gray-50 rounded-xl border border-gray-200 overflow-hidden"
+                        >
+                            <div className="flex items-center gap-4 justify-center">
+                                <div className="flex flex-col">
+                                    <label className="text-xs text-gray-500 mb-1">Width</label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={customW}
+                                        onChange={(e) => handleCustomChange(e.target.value, customH)}
+                                        className="w-20 p-2 border rounded-lg text-center focus:ring-2 focus:ring-blue-500 outline-none"
+                                    />
+                                </div>
+                                <span className="text-gray-400 mt-4">:</span>
+                                <div className="flex flex-col">
+                                    <label className="text-xs text-gray-500 mb-1">Height</label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={customH}
+                                        onChange={(e) => handleCustomChange(customW, e.target.value)}
+                                        className="w-20 p-2 border rounded-lg text-center focus:ring-2 focus:ring-blue-500 outline-none"
+                                    />
+                                </div>
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </section>
 
             <section>
