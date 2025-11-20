@@ -23,6 +23,7 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
     const [isDownloading, setIsDownloading] = useState(false);
     const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
     const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
+    const [enablePadding, setEnablePadding] = useState(true);
 
     // Calculate container dimensions based on available width
     useEffect(() => {
@@ -77,14 +78,15 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
 
                     img.onload = () => {
                         try {
-                            // Add padding (p-1 = 4px in UI)
-                            const padding = 4 * 2; // 4px * 2 for 2x scale
+                            // Add padding (p-1 = 4px in UI) only if enabled
+                            const padding = enablePadding ? 4 * 2 : 0; // 4px * 2 for 2x scale
 
                             // Calculate object-cover dimensions with padding
-                            const targetWidth = (rect.width - 8) * 2; // 8px = 4px padding on each side
-                            const targetHeight = (rect.height - 8) * 2;
-                            const targetX = (rect.x + 4) * 2; // Add 4px offset
-                            const targetY = (rect.y + 4) * 2;
+                            const paddingOffset = enablePadding ? 8 : 0; // 8px = 4px padding on each side
+                            const targetWidth = (rect.width - paddingOffset) * 2;
+                            const targetHeight = (rect.height - paddingOffset) * 2;
+                            const targetX = (rect.x + (enablePadding ? 4 : 0)) * 2;
+                            const targetY = (rect.y + (enablePadding ? 4 : 0)) * 2;
 
                             const imgRatio = img.width / img.height;
                             const targetRatio = targetWidth / targetHeight;
@@ -255,7 +257,7 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                             initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ duration: 0.4, delay: i * 0.05 }}
-                            className="absolute p-1" // Add padding for spacing/border effect if desired
+                            className={clsx("absolute", enablePadding && "p-1")}
                             style={{
                                 left: rect.x,
                                 top: rect.y,
@@ -292,7 +294,29 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                 </div>
             </div>
 
-            <p className="text-xs sm:text-sm text-gray-400 mt-4 text-center px-4">
+            {/* Padding Toggle */}
+            <div className="w-full flex justify-end px-1">
+                <div className="flex items-center gap-3">
+                    <span className="text-sm font-medium text-gray-700">Spacing</span>
+                    <button
+                        onClick={() => setEnablePadding(!enablePadding)}
+                        className={clsx(
+                            "relative w-11 h-6 rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2",
+                            enablePadding ? "bg-blue-600" : "bg-gray-300"
+                        )}
+                        aria-label="Toggle spacing"
+                    >
+                        <span
+                            className={clsx(
+                                "inline-block w-4 h-4 transform bg-white -ml-5 mt-1 rounded-full shadow transition-transform duration-200 ease-in-out",
+                                enablePadding ? "translate-x-5" : ""
+                            )}
+                        />
+                    </button>
+                </div>
+            </div>
+
+            <p className="text-xs sm:text-sm text-gray-400 mt-2 text-center px-4">
                 Tip: Click "Shuffle Layout" to try different arrangements.
             </p>
         </div>
