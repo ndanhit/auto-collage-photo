@@ -26,6 +26,16 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
     const [enablePadding, setEnablePadding] = useState(true);
     const [imagesLoadedCount, setImagesLoadedCount] = useState(0);
     const [isLayoutReady, setIsLayoutReady] = useState(false);
+    const [isMobile, setIsMobile] = useState(false);
+    const [showSuccessMessage, setShowSuccessMessage] = useState(false);
+
+    // Detect mobile device
+    useEffect(() => {
+        const checkMobile = () => {
+            setIsMobile(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
+        };
+        checkMobile();
+    }, []);
 
     // Reset loaded count when layout changes
     useEffect(() => {
@@ -71,6 +81,72 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
         download: handleDownload
     }));
 
+    const saveToDevice = async (blob: Blob) => {
+        try {
+            // First try Web Share API for better mobile experience
+            if (navigator.share && navigator.canShare) {
+                const file = new File([blob], `collage-${Date.now()}.png`, { type: 'image/png' });
+                
+                if (navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'Auto Collage Photo',
+                        text: 'Check out my collage!'
+                    });
+                    setShowSuccessMessage(true);
+                    setTimeout(() => setShowSuccessMessage(false), 3000);
+                    return;
+                }
+            }
+            
+            // For iOS devices, try to open image in new tab which allows saving to Photos
+            if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+                const url = URL.createObjectURL(blob);
+                const newWindow = window.open(url, '_blank');
+                if (newWindow) {
+                    setShowSuccessMessage(true);
+                    setTimeout(() => setShowSuccessMessage(false), 3000);
+                    // Clean up after a delay
+                    setTimeout(() => {
+                        URL.revokeObjectURL(url);
+                        newWindow.close();
+                    }, 3000);
+                    return;
+                }
+            }
+            
+            // Fallback for other devices - trigger download
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = `collage-${Date.now()}.png`;
+            link.href = url;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            
+            // Use setTimeout to ensure the link is in DOM before clicking
+            setTimeout(() => {
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 100);
+            }, 10);
+            
+        } catch (error) {
+            console.error('Save to device failed:', error);
+            // Final fallback to regular download
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = `collage-${Date.now()}.png`;
+            link.href = url;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            setTimeout(() => {
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 100);
+            }, 10);
+        }
+    };
+
     const handleDownload = async () => {
         if (!collageRef.current) return;
         setIsDownloading(true);
@@ -81,9 +157,10 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
             const ctx = canvas.getContext('2d');
             if (!ctx) throw new Error('Failed to get canvas context');
 
-            // Set canvas size
-            canvas.width = containerSize.width * 2; // 2x for quality
-            canvas.height = containerSize.height * 2;
+            // Set canvas size with border padding
+            const borderPadding = enablePadding ? 4 : 0; // 2px border * 2 for 2x scale
+            canvas.width = (containerSize.width + (enablePadding ? 4 : 0)) * 2; // 2x for quality
+            canvas.height = (containerSize.height + (enablePadding ? 4 : 0)) * 2;
 
             // Fill background
             ctx.fillStyle = settings.backgroundColor;
@@ -97,15 +174,16 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
 
                     img.onload = () => {
                         try {
-                            // Add padding (p-1 = 4px in UI) only if enabled
-                            const padding = enablePadding ? 4 * 2 : 0; // 4px * 2 for 2x scale
+                            // Add padding (2px in UI) only if enabled
+                            const imagePadding = enablePadding ? 2 * 2 : 0; // 2px * 2 for 2x scale
+                            const borderOffset = enablePadding ? 2 : 0; // 2px border offset
 
                             // Calculate object-cover dimensions with padding
-                            const paddingOffset = enablePadding ? 8 : 0; // 8px = 4px padding on each side
+                            const paddingOffset = enablePadding ? 4 : 0; // 4px = 2px padding on each side
                             const targetWidth = (rect.width - paddingOffset) * 2;
                             const targetHeight = (rect.height - paddingOffset) * 2;
-                            const targetX = (rect.x + (enablePadding ? 4 : 0)) * 2;
-                            const targetY = (rect.y + (enablePadding ? 4 : 0)) * 2;
+                            const targetX = (rect.x + (enablePadding ? 2 : 0) + borderOffset) * 2;
+                            const targetY = (rect.y + (enablePadding ? 2 : 0) + borderOffset) * 2;
 
                             const imgRatio = img.width / img.height;
                             const targetRatio = targetWidth / targetHeight;
@@ -162,22 +240,27 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
             // );
             // ctx.restore();
 
-            // Convert to blob and download
+            // Convert to blob and download/save
             canvas.toBlob((blob) => {
                 if (!blob) {
                     throw new Error('Failed to create image blob');
                 }
 
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.download = `collage-${Date.now()}.png`;
-                link.href = url;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
+                if (isMobile) {
+                    saveToDevice(blob);
+                } else {
+                    // Desktop download
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.download = `collage-${Date.now()}.png`;
+                    link.href = url;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
 
-                // Clean up
-                setTimeout(() => URL.revokeObjectURL(url), 100);
+                    // Clean up
+                    setTimeout(() => URL.revokeObjectURL(url), 100);
+                }
             }, 'image/png');
         } catch (error) {
             console.error('Download failed:', error);
@@ -193,6 +276,20 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
 
     return (
         <div className="flex flex-col items-center space-y-6">
+            {/* Success Message for Mobile */}
+            <AnimatePresence>
+                {showSuccessMessage && (
+                    <motion.div
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -20 }}
+                        className="fixed top-4 left-4 right-4 z-50 bg-green-500 text-white px-4 py-3 rounded-lg shadow-lg flex items-center"
+                    >
+                        <Check size={20} className="mr-2" />
+                        <span>Photo saved successfully!</span>
+                    </motion.div>
+                )}
+            </AnimatePresence>
             {/* Toolbar */}
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 w-full sm:w-auto">
                 <button
@@ -222,7 +319,7 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                     ) : (
                         <Download size={18} className="mr-2" />
                     )}
-                    Download Image
+                    {isMobile ? 'Save Photo' : 'Download Image'}
                 </button>
             </div>
 
@@ -259,9 +356,10 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
             <div
                 className="relative shadow-2xl transition-all duration-300"
                 style={{
-                    width: containerSize.width,
-                    height: containerSize.height,
-                    backgroundColor: settings.backgroundColor
+                    width: containerSize.width + (enablePadding ? 4 : 0),
+                    height: containerSize.height + (enablePadding ? 4 : 0),
+                    backgroundColor: settings.backgroundColor,
+                    padding: enablePadding ? '2px' : '0'
                 }}
             >
                 {/* Loading Overlay */}
@@ -290,12 +388,13 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                             initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ duration: 0.4, delay: i * 0.05 }}
-                            className={clsx("absolute", enablePadding && "p-1")}
+                            className="absolute"
                             style={{
                                 left: rect.x,
                                 top: rect.y,
                                 width: rect.width,
                                 height: rect.height,
+                                padding: enablePadding ? '2px' : '0',
                             }}
                         >
                             <div
