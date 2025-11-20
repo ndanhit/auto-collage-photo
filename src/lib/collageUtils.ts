@@ -1,4 +1,5 @@
 import { AspectRatio } from '../store/useCollageStore';
+import { TemplateLayout, TemplatePosition } from '@/types/template';
 
 interface Rect {
     x: number;
@@ -19,13 +20,37 @@ export const getContainerDimensions = (ratio: AspectRatio, maxWidth: number = 80
     return { width, height, aspect };
 };
 
+// Convert template positions (percentages) to pixel coordinates
+const applyTemplateLayout = (
+    template: TemplateLayout,
+    containerWidth: number,
+    containerHeight: number,
+    imageCount: number
+): Rect[] => {
+    const positions = template.positions.slice(0, imageCount);
+
+    return positions.map((pos: TemplatePosition) => ({
+        x: (pos.x / 100) * containerWidth,
+        y: (pos.y / 100) * containerHeight,
+        width: (pos.width / 100) * containerWidth,
+        height: (pos.height / 100) * containerHeight,
+    }));
+};
+
 // Simple recursive split algorithm
 export const generateLayout = (
     count: number,
     containerWidth: number,
     containerHeight: number,
-    seed: number
+    seed: number,
+    template?: TemplateLayout | null
 ): Rect[] => {
+    // Use template layout if provided
+    if (template) {
+        return applyTemplateLayout(template, containerWidth, containerHeight, count);
+    }
+
+    // Otherwise use random layout
     if (count === 0) return [];
     if (count === 1) return [{ x: 0, y: 0, width: containerWidth, height: containerHeight }];
 

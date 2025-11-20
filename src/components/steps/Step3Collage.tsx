@@ -3,7 +3,7 @@
 import { useCollageStore } from '@/store/useCollageStore';
 import { getContainerDimensions, generateLayout } from '@/lib/collageUtils';
 import { RefreshCw, Download, Loader2, X, Check, Palette } from 'lucide-react';
-import { useRef, useState, useEffect, useMemo } from 'react';
+import { useRef, useState, useEffect, useMemo, forwardRef, useImperativeHandle } from 'react';
 import html2canvas from 'html2canvas';
 import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
@@ -12,13 +12,47 @@ const colors = [
     '#ffffff', '#f3f4f6', '#fee2e2', '#fce7f3', '#e0e7ff', '#dbeafe', '#d1fae5', '#fef3c7', '#000000'
 ];
 
-export default function Step3Collage() {
-    const { settings, images, layoutSeed, refreshLayout, removeImage, setBackgroundColor } = useCollageStore();
+export interface Step3CollageRef {
+    download: () => void;
+}
+
+const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
+    const { settings, images, layoutSeed, refreshLayout, removeImage, setBackgroundColor, selectedTemplate } = useCollageStore();
     const [showColorPicker, setShowColorPicker] = useState(false);
     const collageRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
     const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
+    const [enablePadding, setEnablePadding] = useState(true);
+    const [imagesLoadedCount, setImagesLoadedCount] = useState(0);
+    const [isLayoutReady, setIsLayoutReady] = useState(false);
+    const [isMobile, setIsMobile] = useState(false);
+    const [showSuccessMessage, setShowSuccessMessage] = useState(false);
+
+    // Detect mobile device
+    useEffect(() => {
+        const checkMobile = () => {
+            setIsMobile(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
+        };
+        checkMobile();
+    }, []);
+
+    // Reset loaded count when layout changes
+    useEffect(() => {
+        setImagesLoadedCount(0);
+        setIsLayoutReady(false);
+    }, [layoutSeed, images.length, selectedTemplate, settings.ratio]);
+
+    // Check if all images are loaded
+    useEffect(() => {
+        if (images.length > 0 && imagesLoadedCount === images.length) {
+            // Small delay to ensure smooth transition
+            const timer = setTimeout(() => setIsLayoutReady(true), 300);
+            return () => clearTimeout(timer);
+        } else if (images.length === 0) {
+            setIsLayoutReady(true);
+        }
+    }, [imagesLoadedCount, images.length]);
 
     // Calculate container dimensions based on available width
     useEffect(() => {
@@ -36,11 +70,82 @@ export default function Step3Collage() {
         return () => window.removeEventListener('resize', updateSize);
     }, [settings.ratio]);
 
-    // Generate layout based on current images, container size, and seed
+    // Generate layout based on current images, container size, seed, and template
     const layout = useMemo(() => {
         if (containerSize.width === 0) return [];
-        return generateLayout(images.length, containerSize.width, containerSize.height, layoutSeed);
-    }, [images.length, containerSize.width, containerSize.height, layoutSeed]);
+        return generateLayout(images.length, containerSize.width, containerSize.height, layoutSeed, selectedTemplate);
+    }, [images.length, containerSize.width, containerSize.height, layoutSeed, selectedTemplate]);
+
+    // Expose download function to parent
+    useImperativeHandle(ref, () => ({
+        download: handleDownload
+    }));
+
+    const saveToDevice = async (blob: Blob) => {
+        try {
+            // First try Web Share API for better mobile experience
+            if (navigator.share && navigator.canShare) {
+                const file = new File([blob], `collage-${Date.now()}.png`, { type: 'image/png' });
+                
+                if (navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'Auto Collage Photo',
+                        text: 'Check out my collage!'
+                    });
+                    setShowSuccessMessage(true);
+                    setTimeout(() => setShowSuccessMessage(false), 3000);
+                    return;
+                }
+            }
+            
+            // For iOS devices, try to open image in new tab which allows saving to Photos
+            if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+                const url = URL.createObjectURL(blob);
+                const newWindow = window.open(url, '_blank');
+                if (newWindow) {
+                    setShowSuccessMessage(true);
+                    setTimeout(() => setShowSuccessMessage(false), 3000);
+                    // Clean up after a delay
+                    setTimeout(() => {
+                        URL.revokeObjectURL(url);
+                        newWindow.close();
+                    }, 3000);
+                    return;
+                }
+            }
+            
+            // Fallback for other devices - trigger download
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = `collage-${Date.now()}.png`;
+            link.href = url;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            
+            // Use setTimeout to ensure the link is in DOM before clicking
+            setTimeout(() => {
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 100);
+            }, 10);
+            
+        } catch (error) {
+            console.error('Save to device failed:', error);
+            // Final fallback to regular download
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = `collage-${Date.now()}.png`;
+            link.href = url;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            setTimeout(() => {
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 100);
+            }, 10);
+        }
+    };
 
     const handleDownload = async () => {
         if (!collageRef.current) return;
@@ -52,9 +157,10 @@ export default function Step3Collage() {
             const ctx = canvas.getContext('2d');
             if (!ctx) throw new Error('Failed to get canvas context');
 
-            // Set canvas size
-            canvas.width = containerSize.width * 2; // 2x for quality
-            canvas.height = containerSize.height * 2;
+            // Set canvas size with border padding
+            const borderPadding = enablePadding ? 4 : 0; // 2px border * 2 for 2x scale
+            canvas.width = (containerSize.width + (enablePadding ? 4 : 0)) * 2; // 2x for quality
+            canvas.height = (containerSize.height + (enablePadding ? 4 : 0)) * 2;
 
             // Fill background
             ctx.fillStyle = settings.backgroundColor;
@@ -68,14 +174,16 @@ export default function Step3Collage() {
 
                     img.onload = () => {
                         try {
-                            // Add padding (p-1 = 4px in UI)
-                            const padding = 4 * 2; // 4px * 2 for 2x scale
+                            // Add padding (2px in UI) only if enabled
+                            const imagePadding = enablePadding ? 2 * 2 : 0; // 2px * 2 for 2x scale
+                            const borderOffset = enablePadding ? 2 : 0; // 2px border offset
 
                             // Calculate object-cover dimensions with padding
-                            const targetWidth = (rect.width - 8) * 2; // 8px = 4px padding on each side
-                            const targetHeight = (rect.height - 8) * 2;
-                            const targetX = (rect.x + 4) * 2; // Add 4px offset
-                            const targetY = (rect.y + 4) * 2;
+                            const paddingOffset = enablePadding ? 4 : 0; // 4px = 2px padding on each side
+                            const targetWidth = (rect.width - paddingOffset) * 2;
+                            const targetHeight = (rect.height - paddingOffset) * 2;
+                            const targetX = (rect.x + (enablePadding ? 2 : 0) + borderOffset) * 2;
+                            const targetY = (rect.y + (enablePadding ? 2 : 0) + borderOffset) * 2;
 
                             const imgRatio = img.width / img.height;
                             const targetRatio = targetWidth / targetHeight;
@@ -132,22 +240,27 @@ export default function Step3Collage() {
             // );
             // ctx.restore();
 
-            // Convert to blob and download
+            // Convert to blob and download/save
             canvas.toBlob((blob) => {
                 if (!blob) {
                     throw new Error('Failed to create image blob');
                 }
 
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.download = `collage-${Date.now()}.png`;
-                link.href = url;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
+                if (isMobile) {
+                    saveToDevice(blob);
+                } else {
+                    // Desktop download
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.download = `collage-${Date.now()}.png`;
+                    link.href = url;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
 
-                // Clean up
-                setTimeout(() => URL.revokeObjectURL(url), 100);
+                    // Clean up
+                    setTimeout(() => URL.revokeObjectURL(url), 100);
+                }
             }, 'image/png');
         } catch (error) {
             console.error('Download failed:', error);
@@ -163,6 +276,20 @@ export default function Step3Collage() {
 
     return (
         <div className="flex flex-col items-center space-y-6">
+            {/* Success Message for Mobile */}
+            <AnimatePresence>
+                {showSuccessMessage && (
+                    <motion.div
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -20 }}
+                        className="fixed top-4 left-4 right-4 z-50 bg-green-500 text-white px-4 py-3 rounded-lg shadow-lg flex items-center"
+                    >
+                        <Check size={20} className="mr-2" />
+                        <span>Photo saved successfully!</span>
+                    </motion.div>
+                )}
+            </AnimatePresence>
             {/* Toolbar */}
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 w-full sm:w-auto">
                 <button
@@ -192,7 +319,7 @@ export default function Step3Collage() {
                     ) : (
                         <Download size={18} className="mr-2" />
                     )}
-                    Download Image
+                    {isMobile ? 'Save Photo' : 'Download Image'}
                 </button>
             </div>
 
@@ -229,11 +356,26 @@ export default function Step3Collage() {
             <div
                 className="relative shadow-2xl transition-all duration-300"
                 style={{
-                    width: containerSize.width,
-                    height: containerSize.height,
-                    backgroundColor: settings.backgroundColor
+                    width: containerSize.width + (enablePadding ? 4 : 0),
+                    height: containerSize.height + (enablePadding ? 4 : 0),
+                    backgroundColor: settings.backgroundColor,
+                    padding: enablePadding ? '2px' : '0'
                 }}
             >
+                {/* Loading Overlay */}
+                <AnimatePresence>
+                    {!isLayoutReady && (
+                        <motion.div
+                            initial={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 z-20 bg-gray-100 flex flex-col items-center justify-center"
+                        >
+                            <Loader2 size={40} className="text-blue-500 animate-spin mb-2" />
+                            <p className="text-sm text-gray-500 font-medium">Rendering collage...</p>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
                 {/* The actual collage content to capture */}
                 <div
                     ref={collageRef}
@@ -246,12 +388,13 @@ export default function Step3Collage() {
                             initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ duration: 0.4, delay: i * 0.05 }}
-                            className="absolute p-1" // Add padding for spacing/border effect if desired
+                            className="absolute"
                             style={{
                                 left: rect.x,
                                 top: rect.y,
                                 width: rect.width,
                                 height: rect.height,
+                                padding: enablePadding ? '2px' : '0',
                             }}
                         >
                             <div
@@ -262,6 +405,7 @@ export default function Step3Collage() {
                                     src={images[i]}
                                     alt={`Collage item ${i}`}
                                     className="w-full h-full object-cover"
+                                    onLoad={() => setImagesLoadedCount(prev => prev + 1)}
                                 />
                                 <button
                                     onClick={(e) => {
@@ -283,9 +427,35 @@ export default function Step3Collage() {
                 </div>
             </div>
 
-            <p className="text-xs sm:text-sm text-gray-400 mt-4 text-center px-4">
+            {/* Padding Toggle */}
+            <div className="w-full flex justify-end px-1">
+                <div className="flex items-center gap-3">
+                    <span className="text-sm font-medium text-gray-700">Spacing</span>
+                    <button
+                        onClick={() => setEnablePadding(!enablePadding)}
+                        className={clsx(
+                            "relative w-11 h-6 rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2",
+                            enablePadding ? "bg-blue-600" : "bg-gray-300"
+                        )}
+                        aria-label="Toggle spacing"
+                    >
+                        <span
+                            className={clsx(
+                                "inline-block w-4 h-4 transform bg-white -ml-5 mt-1 rounded-full shadow transition-transform duration-200 ease-in-out",
+                                enablePadding ? "translate-x-5" : ""
+                            )}
+                        />
+                    </button>
+                </div>
+            </div>
+
+            <p className="text-xs sm:text-sm text-gray-400 mt-2 text-center px-4">
                 Tip: Click "Shuffle Layout" to try different arrangements.
             </p>
         </div>
     );
-}
+});
+
+Step3Collage.displayName = 'Step3Collage';
+
+export default Step3Collage;
