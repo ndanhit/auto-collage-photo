@@ -24,6 +24,25 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
     const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
     const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
     const [enablePadding, setEnablePadding] = useState(true);
+    const [imagesLoadedCount, setImagesLoadedCount] = useState(0);
+    const [isLayoutReady, setIsLayoutReady] = useState(false);
+
+    // Reset loaded count when layout changes
+    useEffect(() => {
+        setImagesLoadedCount(0);
+        setIsLayoutReady(false);
+    }, [layoutSeed, images.length, selectedTemplate, settings.ratio]);
+
+    // Check if all images are loaded
+    useEffect(() => {
+        if (images.length > 0 && imagesLoadedCount === images.length) {
+            // Small delay to ensure smooth transition
+            const timer = setTimeout(() => setIsLayoutReady(true), 300);
+            return () => clearTimeout(timer);
+        } else if (images.length === 0) {
+            setIsLayoutReady(true);
+        }
+    }, [imagesLoadedCount, images.length]);
 
     // Calculate container dimensions based on available width
     useEffect(() => {
@@ -245,6 +264,20 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                     backgroundColor: settings.backgroundColor
                 }}
             >
+                {/* Loading Overlay */}
+                <AnimatePresence>
+                    {!isLayoutReady && (
+                        <motion.div
+                            initial={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 z-20 bg-gray-100 flex flex-col items-center justify-center"
+                        >
+                            <Loader2 size={40} className="text-blue-500 animate-spin mb-2" />
+                            <p className="text-sm text-gray-500 font-medium">Rendering collage...</p>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
                 {/* The actual collage content to capture */}
                 <div
                     ref={collageRef}
@@ -273,6 +306,7 @@ const Step3Collage = forwardRef<Step3CollageRef>((props, ref) => {
                                     src={images[i]}
                                     alt={`Collage item ${i}`}
                                     className="w-full h-full object-cover"
+                                    onLoad={() => setImagesLoadedCount(prev => prev + 1)}
                                 />
                                 <button
                                     onClick={(e) => {
